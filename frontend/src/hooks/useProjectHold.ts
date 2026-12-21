@@ -24,6 +24,9 @@ export function useProjectHold(
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['projects'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] })
+      queryClient.invalidateQueries({ queryKey: ['deadline-projects'] })
+      queryClient.invalidateQueries({ queryKey: ['resource-workload-real'] })
       toast.success('Project put on hold')
       onHoldSuccess()
     },
@@ -40,6 +43,9 @@ export function useProjectHold(
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['projects'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] })
+      queryClient.invalidateQueries({ queryKey: ['deadline-projects'] })
+      queryClient.invalidateQueries({ queryKey: ['resource-workload-real'] })
       toast.success('Project resumed')
       onResumeSuccess()
     },

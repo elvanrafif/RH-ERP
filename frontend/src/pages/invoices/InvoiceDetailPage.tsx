@@ -213,7 +213,9 @@ export default function InvoiceDetailPage() {
   const handleSave = async () => {
     const formData = new FormData()
     formData.append('client_id', selectedClientId)
-    formData.append('date', new Date(date).toISOString())
+    if (date && !Number.isNaN(new Date(date).getTime())) {
+      formData.append('date', new Date(date).toISOString())
+    }
     formData.append('items', JSON.stringify(items))
     formData.append('bank_details', bankDetails)
     formData.append('notes', notes)

@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { pb } from '@/lib/pocketbase'
+import { escapePbFilter } from '@/lib/helpers'
 import type { QuotationFilters } from './useQuotationFilters'
 import { QUOTATION_SORT_OPTIONS } from '@/pages/quotations/quotationSortOptions'
 
@@ -35,8 +36,9 @@ export function useQuotations({ filters, page }: UseQuotationsOptions) {
       const filterParts: string[] = []
 
       if (filters.debouncedSearch) {
+        const q = escapePbFilter(filters.debouncedSearch)
         filterParts.push(
-          `(quotation_number ~ "${filters.debouncedSearch}" || client_id.company_name ~ "${filters.debouncedSearch}")`
+          `(quotation_number ~ "${q}" || client_id.company_name ~ "${q}")`
         )
       }
       if (filters.filterArea === 'filled') {
@@ -70,7 +72,7 @@ export function useQuotations({ filters, page }: UseQuotationsOptions) {
         date: new Date(),
         status: 'draft',
         items: [],
-        total_amount: 0,
+        total_price: 0,
       })
       const autoNum = `Q-${new Date().toISOString().slice(0, 7).replace('-', '')}-${record.id.substring(0, 4).toUpperCase()}`
       return await pb

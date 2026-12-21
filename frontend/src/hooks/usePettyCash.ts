@@ -71,8 +71,10 @@ export function useUpdatePettyCashStatus() {
   return useMutation({
     mutationFn: ({ id, status }: { id: string; status: PettyCashStatus }) =>
       pb.collection(PETTY_CASH_COLLECTION.PERIOD).update<PettyCash>(id, { status }),
-    onSuccess: (_record, variables) =>
-      queryClient.invalidateQueries({ queryKey: ['petty-cash', variables.id] }),
+    onSuccess: (_record, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['petty-cash', variables.id] })
+      queryClient.invalidateQueries({ queryKey: ['petty-cash'] })
+    },
   })
 }
 

@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { pb } from '@/lib/pocketbase'
+import { escapePbFilter } from '@/lib/helpers'
 import type { Client } from '@/types'
 
 /**
@@ -14,11 +15,14 @@ export function useClients(searchTerm = '', filterPic = '') {
     queryKey: ['clients', searchTerm, filterPic],
     queryFn: async () => {
       const parts: string[] = []
-      if (searchTerm)
+      if (searchTerm) {
+        const q = escapePbFilter(searchTerm)
         parts.push(
-          `(company_name ~ "${searchTerm}" || email ~ "${searchTerm}" || phone ~ "${searchTerm}" || address ~ "${searchTerm}")`
+          `(company_name ~ "${q}" || email ~ "${q}" || phone ~ "${q}" || address ~ "${q}")`
         )
-      if (filterPic && filterPic !== 'all') parts.push(`pic_users ~ "${filterPic}"`)
+      }
+      if (filterPic && filterPic !== 'all')
+        parts.push(`pic_users ~ "${escapePbFilter(filterPic)}"`)
       return await pb.collection('clients').getFullList<Client>({
         sort: '-created',
         filter: parts.join(' && '),

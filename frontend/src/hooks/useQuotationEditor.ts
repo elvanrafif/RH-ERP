@@ -19,6 +19,8 @@ export function useQuotationEditor(id: string | undefined) {
       toast.success('Quotation & Official Document saved')
       queryClient.invalidateQueries({ queryKey: ['quotation', id] })
       queryClient.invalidateQueries({ queryKey: ['quotations'] })
+      queryClient.invalidateQueries({ queryKey: ['report-quotations'] })
+      queryClient.invalidateQueries({ queryKey: ['document-quotations'] })
     },
     onError: () => toast.error('Failed to save changes'),
   })
@@ -28,6 +30,8 @@ export function useQuotationEditor(id: string | undefined) {
     onSuccess: () => {
       toast.success('Quotation deleted')
       queryClient.invalidateQueries({ queryKey: ['quotations'] })
+      queryClient.invalidateQueries({ queryKey: ['report-quotations'] })
+      queryClient.invalidateQueries({ queryKey: ['document-quotations'] })
     },
     onError: () => toast.error('Failed to delete quotation'),
   })

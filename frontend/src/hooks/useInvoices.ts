@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { pb } from '@/lib/pocketbase'
+import { escapePbFilter } from '@/lib/helpers'
 import { getTemplateByType } from '@/pages/invoices/template'
 import type { InvoiceFilters } from './useInvoiceFilters'
 import { INVOICE_SORT_OPTIONS } from '@/pages/invoices/invoiceSortOptions'
@@ -42,8 +43,9 @@ export function useInvoices({ filters, page }: UseInvoicesOptions) {
       const filterParts: string[] = []
 
       if (filters.debouncedSearch) {
+        const q = escapePbFilter(filters.debouncedSearch)
         filterParts.push(
-          `(title ~ "${filters.debouncedSearch}" || invoice_number ~ "${filters.debouncedSearch}" || client_id.company_name ~ "${filters.debouncedSearch}")`
+          `(title ~ "${q}" || invoice_number ~ "${q}" || client_id.company_name ~ "${q}")`
         )
       }
       if (filters.activeTab !== 'all') {

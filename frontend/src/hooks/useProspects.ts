@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { pb } from '@/lib/pocketbase'
+import { escapePbFilter } from '@/lib/helpers'
 import type { Prospect } from '@/types'
 
 interface UseProspectsOptions {
@@ -13,8 +14,9 @@ export function useProspects({ searchTerm = '' }: UseProspectsOptions = {}) {
       const filters: string[] = []
 
       if (searchTerm) {
+        const q = escapePbFilter(searchTerm)
         filters.push(
-          `client_name ~ "${searchTerm}" || instagram ~ "${searchTerm}" || phone ~ "${searchTerm}"`
+          `client_name ~ "${q}" || instagram ~ "${q}" || phone ~ "${q}"`
         )
       }
 

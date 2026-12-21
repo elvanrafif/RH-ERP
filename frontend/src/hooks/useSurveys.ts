@@ -24,7 +24,7 @@ export function useSurveys({
   })
 
   const filtered = surveys.filter((s) => {
-    if (searchTerm && !s.expand?.client?.company_name.toLowerCase().includes(searchTerm.toLowerCase())) return false
+    if (searchTerm && !s.expand?.client?.company_name?.toLowerCase().includes(searchTerm.toLowerCase())) return false
     if (filterPic !== 'all' && s.surveyor !== filterPic) return false
     if (filterStatus !== 'all' && s.status !== filterStatus) return false
     return true

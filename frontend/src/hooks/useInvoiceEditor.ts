@@ -32,6 +32,11 @@ export function useInvoiceEditor(id: string | undefined) {
       toast.success('Invoice & Official Document saved')
       queryClient.invalidateQueries({ queryKey: ['invoice', id] })
       queryClient.invalidateQueries({ queryKey: ['invoices'] })
+      queryClient.invalidateQueries({ queryKey: ['report-invoices'] })
+      queryClient.invalidateQueries({ queryKey: ['document-invoices'] })
+      queryClient.invalidateQueries({ queryKey: ['project-invoice-stats'] })
+      queryClient.invalidateQueries({ queryKey: ['client-tracking'] })
+      queryClient.invalidateQueries({ queryKey: ['projects'] })
     },
     onError: () => toast.error('Failed to save changes'),
   })
@@ -41,6 +46,11 @@ export function useInvoiceEditor(id: string | undefined) {
     onSuccess: () => {
       toast.success('Invoice deleted')
       queryClient.invalidateQueries({ queryKey: ['invoices'] })
+      queryClient.invalidateQueries({ queryKey: ['report-invoices'] })
+      queryClient.invalidateQueries({ queryKey: ['document-invoices'] })
+      queryClient.invalidateQueries({ queryKey: ['project-invoice-stats'] })
+      queryClient.invalidateQueries({ queryKey: ['client-tracking'] })
+      queryClient.invalidateQueries({ queryKey: ['projects'] })
     },
     onError: () => toast.error('Failed to delete invoice'),
   })
