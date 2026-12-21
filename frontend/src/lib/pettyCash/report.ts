@@ -1,34 +1,76 @@
-import { jsPDF } from 'jspdf'
 import { formatRupiah } from '@/lib/helpers'
 import type { PettyCash, PettyCashEntry } from '@/types/pettyCash'
 import type { PettyCashBalance } from './balance'
 
-// --- Layout constants (A4 portrait, satuan: mm) ---
-const PAGE_MARGIN = 14
+// --- Layout constants (A4 portrait, mm) ---
 const PAGE_WIDTH = 210
-const CONTENT_RIGHT = PAGE_WIDTH - PAGE_MARGIN // 196
+const PAGE_HEIGHT = 297
+const MARGIN = 14
+const CONTENT_W = PAGE_WIDTH - MARGIN * 2 // 182
+const CONTENT_RIGHT = PAGE_WIDTH - MARGIN // 196
+const FOOTER_RULE_Y = PAGE_HEIGHT - 14 // 283
+const CONTENT_BOTTOM = FOOTER_RULE_Y - 7 // 276
 
-// Lebar kolom tabel (total ~182mm, pas dalam area konten)
+// Table column positions & widths (sum + gaps = 182mm, aligned to CONTENT_RIGHT)
 const COLS = {
-  no: { x: 14, w: 8 },
-  date: { x: 22, w: 20 },
-  type: { x: 42, w: 18 },
-  person: { x: 60, w: 34 },
-  amount: { x: 94, w: 30 }, // rata kanan ke x + w
-  purpose: { x: 126, w: 70 },
+  no: { x: MARGIN, w: 7 }, // 14..21
+  date: { x: 23, w: 19 }, // 23..42
+  type: { x: 44, w: 17 }, // 44..61
+  person: { x: 64, w: 27 }, // 64..91
+  purpose: { x: 94, w: 66 }, // 94..160
+  amount: { x: 163, w: 33 }, // 163..196 (right-aligned)
+} as const
+
+const TABLE_HEADER_H = 8
+const ROW_PAD_TOP = 2.8
+const ROW_PAD_BOTTOM = 2.8
+const LINE_H_BODY = 3.6
+const LINE_H_NOTES = 3.1
+const PURPOSE_NOTES_GAP = 1.1
+
+// Color palette (Minimal Light Editorial, emerald-teal accent)
+type RGB = readonly [number, number, number]
+
+const COLOR = {
+  ink: [15, 23, 42] as RGB, // slate-900
+  text: [51, 65, 85] as RGB, // slate-700
+  muted: [100, 116, 139] as RGB, // slate-500
+  subtle: [148, 163, 184] as RGB, // slate-400
+  ruleStrong: [30, 41, 59] as RGB, // slate-800
+  border: [226, 232, 240] as RGB, // slate-200
+  surface: [248, 250, 252] as RGB, // slate-50
+  accent: [16, 132, 92] as RGB, // emerald-teal
+  emeraldText: [21, 128, 61] as RGB, // green-700
+  emeraldBg: [236, 253, 245] as RGB, // emerald-50
+  redText: [185, 28, 28] as RGB, // red-700
+  redBg: [254, 242, 242] as RGB, // red-50
 }
 
-const ROW_LINE_HEIGHT = 3.4
-const ROW_PADDING = 2.4
-const HEADER_H = 6
+function formatMoney(value: number): string {
+  // Normalize NBSP from Intl so jsPDF Helvetica width/alignment stays exact.
+  return formatRupiah(value).replace(/\u00a0/g, ' ')
+}
 
-function formatDate(value: string): string {
-  // dd MMM yy, konsisten dan ringkas
-  return new Date(value).toLocaleDateString('en-GB', {
+function formatDateShort(value: string): string {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return '-'
+  return date.toLocaleDateString('en-GB', {
     day: '2-digit',
     month: 'short',
     year: '2-digit',
   })
+}
+
+function buildSafeFilename(name: string): string {
+  const slug = name
+    .trim()
+    .replace(/[^a-z0-9]+/gi, '-')
+    .replace(/^-+|-+$/g, '')
+  return `petty-cash-${slug || 'report'}.pdf`
+}
+
+function pluralize(count: number, singular: string, plural = `${singular}s`): string {
+  return `${count} ${count === 1 ? singular : plural}`
 }
 
 export async function exportPettyCashReport(
@@ -36,252 +78,396 @@ export async function exportPettyCashReport(
   entries: PettyCashEntry[],
   balance: PettyCashBalance
 ) {
-  const pdf = new jsPDF()
+  const { jsPDF } = await import('jspdf')
+  const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
+
   const sorted = [...entries].sort(
     (a, b) =>
       new Date(a.transaction_date).getTime() -
       new Date(b.transaction_date).getTime()
   )
 
-  const buildRows = () =>
-    sorted.map((entry, index) => ({
-      no: String(index + 1),
-      date: formatDate(entry.transaction_date),
-      type: entry.type === 'expense' ? 'Expense' : 'Top-up',
-      person: entry.person_name || '—',
-      amount: formatRupiah(entry.amount),
-      isExpense: entry.type === 'expense',
-      purpose: [entry.purpose, entry.notes].filter(Boolean).join(' / ') || '—',
-    }))
+  const generatedLabel = formatDateShort(new Date().toISOString())
+  const isOpen = period.status === 'open'
+  const isNegative = balance.balance < 0
 
-  const rows = buildRows()
+  const setColor = (c: RGB) => pdf.setTextColor(c[0], c[1], c[2])
+  const setFill = (c: RGB) => pdf.setFillColor(c[0], c[1], c[2])
+  const setDraw = (c: RGB) => pdf.setDrawColor(c[0], c[1], c[2])
 
-  // ---- Kop / Summary (halaman pertama) ----
-  const drawReportHeader = () => {
-    // ---- Banner header (tema Charcoal) ----
-    const bannerTop = PAGE_MARGIN
-    const bannerH = 24
-    const bannerW = CONTENT_RIGHT - PAGE_MARGIN
+  const fitFontSize = (
+    text: string,
+    maxWidth: number,
+    startSize: number,
+    minSize = 7
+  ): number => {
+    let size = startSize
+    pdf.setFontSize(size)
+    while (size > minSize && pdf.getTextWidth(text) > maxWidth) {
+      size -= 0.5
+      pdf.setFontSize(size)
+    }
+    return size
+  }
 
-    pdf.setFillColor(30, 32, 38) // charcoal gelap
-    pdf.roundedRect(PAGE_MARGIN, bannerTop, bannerW, bannerH, 2, 2, 'F')
+  // ---- Page 1 Light Editorial Header ----
+  const drawReportHeader = (): number => {
+    // Thin top accent bar (emerald segment + soft neutral rule)
+    setFill(COLOR.ink)
+    pdf.rect(MARGIN, MARGIN, CONTENT_W, 0.9, 'F')
+    setFill(COLOR.accent)
+    pdf.rect(MARGIN, MARGIN, 34, 0.9, 'F')
 
-    // Aksen tipis di kiri banner
-    pdf.setFillColor(90, 130, 110) // hijau aksen
-    pdf.roundedRect(PAGE_MARGIN, bannerTop, 2.5, bannerH, 2, 2, 'F')
+    const top = MARGIN + 8
 
-    // Judul kecil sebagai label
+    // Status pill (top right)
+    const statusText = isOpen ? 'OPEN' : 'CLOSED'
     pdf.setFont('helvetica', 'bold')
-    pdf.setFontSize(9)
-    pdf.setTextColor(150, 160, 170)
-    pdf.text('PETTY CASH REPORT', PAGE_MARGIN + 8, bannerTop + 8)
-
-    // Nama periode sebagai judul utama (menonjol, seimbang dengan banner)
-    pdf.setFont('helvetica', 'bold')
-    pdf.setFontSize(15)
-    pdf.setTextColor(255, 255, 255)
-    pdf.text(period.name, PAGE_MARGIN + 8, bannerTop + 17)
-
-    // Status badge (kanan atas banner)
-    const statusText = period.status.toUpperCase()
-    const isOpen = period.status === 'open'
-    pdf.setFontSize(7)
-    pdf.setFont('helvetica', 'bold')
+    pdf.setFontSize(6.6)
     const badgeW = pdf.getTextWidth(statusText) + 8
-    const badgeX = CONTENT_RIGHT - 8 - badgeW
-    pdf.setFillColor(isOpen ? 34 : 90, isOpen ? 120 : 90, isOpen ? 84 : 96)
-    pdf.roundedRect(badgeX, bannerTop + 5, badgeW, 6, 3, 3, 'F')
-    pdf.setTextColor(255, 255, 255)
-    pdf.text(statusText, badgeX + 4, bannerTop + 9)
+    const badgeH = 5.4
+    const badgeX = CONTENT_RIGHT - badgeW
+    setFill(isOpen ? COLOR.emeraldBg : COLOR.surface)
+    setDraw(isOpen ? COLOR.emeraldText : COLOR.border)
+    pdf.setLineWidth(0.22)
+    pdf.roundedRect(badgeX, top - 0.8, badgeW, badgeH, 2.7, 2.7, 'FD')
+    setColor(isOpen ? COLOR.emeraldText : COLOR.muted)
+    pdf.text(statusText, badgeX + badgeW / 2, top + 2.8, { align: 'center' })
 
-    // Generated date (kanan bawah banner)
+    // Generated date below status pill
     pdf.setFont('helvetica', 'normal')
     pdf.setFontSize(7)
-    pdf.setTextColor(160, 165, 170)
-    pdf.text(
-      `Generated ${new Date().toLocaleDateString('en-GB')}`,
-      CONTENT_RIGHT - 8,
-      bannerTop + 19,
-      { align: 'right' }
-    )
-
-    // ---- Summary card (compact horizontal, 4 kolom) ----
-    const boxTop = bannerTop + bannerH + 5
-    const boxH = 18
-    const boxW = CONTENT_RIGHT - PAGE_MARGIN
-    pdf.setDrawColor(226, 232, 240)
-    pdf.setFillColor(250, 251, 252)
-    pdf.roundedRect(PAGE_MARGIN, boxTop, boxW, boxH, 2, 2, 'FD')
-
-    const summary: Array<[string, string, [number, number, number]]> = [
-      ['INITIAL BALANCE', formatRupiah(period.initial_balance), [30, 32, 38]],
-      ['TOTAL TOP-UP', formatRupiah(balance.totalTopup), [22, 130, 90]],
-      ['TOTAL SPENT', formatRupiah(balance.totalSpent), [185, 28, 28]],
-      ['REMAINING BALANCE', formatRupiah(balance.balance), [30, 32, 38]],
-    ]
-    const colW = boxW / summary.length
-
-    summary.forEach(([label, value, color], i) => {
-      const x = PAGE_MARGIN + colW * i
-      // separator vertikal antar kolom
-      if (i > 0) {
-        pdf.setDrawColor(226, 232, 240)
-        pdf.line(x, boxTop + 4, x, boxTop + boxH - 4)
-      }
-      // label kecil di atas
-      pdf.setFont('helvetica', 'normal')
-      pdf.setFontSize(6.5)
-      pdf.setTextColor(140, 145, 150)
-      pdf.text(label, x + 6, boxTop + 7)
-      // value bold di bawah
-      pdf.setFont('helvetica', 'bold')
-      pdf.setFontSize(11)
-      pdf.setTextColor(color[0], color[1], color[2])
-      pdf.text(value, x + 6, boxTop + 14)
+    setColor(COLOR.subtle)
+    pdf.text(`Generated ${generatedLabel}`, CONTENT_RIGHT, top + 9.8, {
+      align: 'right',
     })
 
-    pdf.setTextColor(0, 0, 0)
-    pdf.setFont('helvetica', 'normal')
-  }
-
-  // ---- Header tabel ----
-  const drawTableHeader = (top: number): number => {
-    const headerBottom = top + HEADER_H
-    pdf.setFillColor(30, 30, 30)
-    pdf.rect(PAGE_MARGIN, top, CONTENT_RIGHT - PAGE_MARGIN, HEADER_H, 'F')
+    // Eyebrow label
     pdf.setFont('helvetica', 'bold')
-    pdf.setFontSize(8)
-    pdf.setTextColor(255, 255, 255)
-    const baseline = top + HEADER_H - 2
-    pdf.text('No', COLS.no.x + 1, baseline)
-    pdf.text('Date', COLS.date.x, baseline)
-    pdf.text('Type', COLS.type.x, baseline)
-    pdf.text('Person', COLS.person.x, baseline)
-    pdf.text('Amount', COLS.amount.x + COLS.amount.w, baseline, { align: 'right' })
-    pdf.text('Purpose / Notes', COLS.purpose.x, baseline)
-    pdf.setTextColor(0, 0, 0)
+    pdf.setFontSize(7.2)
+    setColor(COLOR.accent)
+    pdf.text('PETTY CASH REPORT', MARGIN, top + 2.2)
+
+    // Period title (wraps cleanly if long)
+    const titleMaxW = CONTENT_W - badgeW - 14
+    pdf.setFont('helvetica', 'bold')
+    pdf.setFontSize(17.5)
+    setColor(COLOR.ink)
+    const titleLines = pdf.splitTextToSize(period.name, titleMaxW) as string[]
+    const titleY = top + 10
+    titleLines.forEach((line, i) => {
+      pdf.text(line, MARGIN, titleY + i * 6.8)
+    })
+
+    // Minimal metadata: transaction count only
+    const metaY = titleY + (titleLines.length - 1) * 6.8 + 5.6
     pdf.setFont('helvetica', 'normal')
-    return headerBottom
+    pdf.setFontSize(8.2)
+    setColor(COLOR.muted)
+    pdf.text(pluralize(sorted.length, 'transaction'), MARGIN, metaY)
+
+    // ---- Open Horizontal KPI Strip (no boxes, hairline dividers only) ----
+    const stripTop = metaY + 7
+    const stripH = 18.5
+    const colW = CONTENT_W / 4
+
+    setDraw(COLOR.border)
+    pdf.setLineWidth(0.25)
+    pdf.line(MARGIN, stripTop, CONTENT_RIGHT, stripTop)
+    pdf.line(MARGIN, stripTop + stripH, CONTENT_RIGHT, stripTop + stripH)
+
+    const kpis: Array<{
+      label: string
+      value: string
+      color: RGB
+      emphasize?: boolean
+      note?: string
+    }> = [
+      {
+        label: 'INITIAL BALANCE',
+        value: formatMoney(period.initial_balance),
+        color: COLOR.ink,
+      },
+      {
+        label: 'TOTAL TOP-UP',
+        value: formatMoney(balance.totalTopup),
+        color: COLOR.emeraldText,
+      },
+      {
+        label: 'TOTAL SPENT',
+        value: formatMoney(balance.totalSpent),
+        color: COLOR.redText,
+      },
+      {
+        label: 'REMAINING BALANCE',
+        value: formatMoney(balance.balance),
+        color: isNegative ? COLOR.redText : COLOR.ink,
+        emphasize: true,
+        note: isNegative ? 'Over budget' : undefined,
+      },
+    ]
+
+    kpis.forEach((kpi, i) => {
+      const colX = MARGIN + i * colW
+      const textX = i === 0 ? colX : colX + 5
+      const maxTextW = i === 0 ? colW - 5 : colW - 8
+
+      if (i > 0) {
+        setDraw(COLOR.border)
+        pdf.setLineWidth(0.22)
+        pdf.line(colX, stripTop + 3.5, colX, stripTop + stripH - 3.5)
+      }
+
+      if (kpi.emphasize) {
+        setFill(isNegative ? COLOR.redText : COLOR.accent)
+        pdf.rect(colX, stripTop, colW, 0.7, 'F')
+      }
+
+      pdf.setFont('helvetica', 'bold')
+      pdf.setFontSize(6.2)
+      setColor(COLOR.subtle)
+      pdf.text(kpi.label, textX, stripTop + 6.2)
+
+      pdf.setFont('helvetica', 'bold')
+      const baseSize = kpi.emphasize ? 12 : 11
+      const valSize = fitFontSize(kpi.value, maxTextW, baseSize, 7.5)
+      pdf.setFontSize(valSize)
+      setColor(kpi.color)
+      pdf.text(kpi.value, textX, stripTop + (kpi.note ? 12.2 : 13.2))
+
+      if (kpi.note) {
+        pdf.setFont('helvetica', 'normal')
+        pdf.setFontSize(6.2)
+        setColor(COLOR.redText)
+        pdf.text(kpi.note, textX, stripTop + 16.2)
+      }
+    })
+
+    // Section heading above ledger
+    const sectionY = stripTop + stripH + 9.5
+    pdf.setFont('helvetica', 'bold')
+    pdf.setFontSize(7.2)
+    setColor(COLOR.muted)
+    pdf.text('TRANSACTIONS', MARGIN, sectionY)
+
+    return sectionY + 3
   }
 
-  const drawFooter = () => {
+  // ---- Compact header for continuation pages ----
+  const drawContinuationHeader = (): number => {
+    setFill(COLOR.accent)
+    pdf.rect(MARGIN, MARGIN, 18, 0.8, 'F')
+    setFill(COLOR.border)
+    pdf.rect(MARGIN + 18, MARGIN, CONTENT_W - 18, 0.8, 'F')
+
+    pdf.setFont('helvetica', 'bold')
+    pdf.setFontSize(8.5)
+    setColor(COLOR.ink)
+    const label = pdf.splitTextToSize(
+      `Petty Cash Report - ${period.name}`,
+      CONTENT_W - 32
+    ) as string[]
+    pdf.text(label[0], MARGIN, MARGIN + 6)
+
+    pdf.setFont('helvetica', 'normal')
+    pdf.setFontSize(7)
+    setColor(COLOR.subtle)
+    pdf.text('Continued', CONTENT_RIGHT, MARGIN + 6, { align: 'right' })
+
+    return MARGIN + 9.5
+  }
+
+  // ---- Light Editorial Table Header ----
+  const drawTableHeader = (top: number): number => {
+    setFill(COLOR.surface)
+    pdf.rect(MARGIN, top, CONTENT_W, TABLE_HEADER_H, 'F')
+
+    // Subtle top rule & crisp bottom rule
+    setDraw(COLOR.border)
+    pdf.setLineWidth(0.22)
+    pdf.line(MARGIN, top, CONTENT_RIGHT, top)
+
+    setDraw(COLOR.ruleStrong)
+    pdf.setLineWidth(0.45)
+    pdf.line(MARGIN, top + TABLE_HEADER_H, CONTENT_RIGHT, top + TABLE_HEADER_H)
+
+    pdf.setFont('helvetica', 'bold')
+    pdf.setFontSize(6.6)
+    setColor(COLOR.text)
+    const baseline = top + TABLE_HEADER_H / 2 + 1.05
+
+    pdf.text('#', COLS.no.x + 1.5, baseline)
+    pdf.text('DATE', COLS.date.x, baseline)
+    pdf.text('TYPE', COLS.type.x, baseline)
+    pdf.text('PERSON', COLS.person.x, baseline)
+    pdf.text('PURPOSE / NOTES', COLS.purpose.x, baseline)
+    pdf.text('AMOUNT', COLS.amount.x + COLS.amount.w - 1, baseline, {
+      align: 'right',
+    })
+
+    return top + TABLE_HEADER_H
+  }
+
+  // ---- Footer across all pages ----
+  const drawFooters = () => {
     const pageCount = pdf.getNumberOfPages()
     for (let i = 1; i <= pageCount; i++) {
       pdf.setPage(i)
+      setDraw(COLOR.border)
+      pdf.setLineWidth(0.22)
+      pdf.line(MARGIN, FOOTER_RULE_Y, CONTENT_RIGHT, FOOTER_RULE_Y)
+
+      pdf.setFont('helvetica', 'normal')
       pdf.setFontSize(7)
-      pdf.setTextColor(150, 150, 150)
+      setColor(COLOR.subtle)
+      const footerLeft = pdf.splitTextToSize(
+        `Petty Cash Report  |  ${period.name}`,
+        CONTENT_W - 40
+      ) as string[]
+      pdf.text(footerLeft[0], MARGIN, FOOTER_RULE_Y + 4.8)
       pdf.text(
-        `Petty cash report — ${period.name}   |   Page ${i} of ${pageCount}`,
-        PAGE_MARGIN,
-        288
+        `Page ${i} of ${pageCount}`,
+        CONTENT_RIGHT,
+        FOOTER_RULE_Y + 4.8,
+        { align: 'right' }
       )
     }
-    pdf.setTextColor(0, 0, 0)
   }
 
-  drawReportHeader()
-  let y = drawTableHeader(67)
+  // ---- Render Report ----
+  const tableStartY = drawReportHeader()
+  let y = drawTableHeader(tableStartY)
 
-  // ---- Baris tabel ----
-  rows.forEach((row, index) => {
-    const purposeLines = pdf.splitTextToSize(
-      row.purpose,
-      COLS.purpose.w
-    ) as string[]
-    const identityLines = pdf.splitTextToSize(
-      row.person,
-      COLS.person.w
-    ) as string[]
-    const lineCount = Math.max(1, purposeLines.length, identityLines.length)
-    const rowH = lineCount * ROW_LINE_HEIGHT + ROW_PADDING
-
-    // Pindah halaman bila perlu
-    if (y + rowH > 276) {
-      pdf.addPage()
-      y = drawTableHeader(PAGE_MARGIN + 4)
-    }
-
-    // Zebra striping
-    if (index % 2 === 1) {
-      pdf.setFillColor(246, 248, 250)
-      pdf.rect(PAGE_MARGIN, y, CONTENT_RIGHT - PAGE_MARGIN, rowH, 'F')
-    }
-
-    const textTop = y + ROW_PADDING + 2
-    pdf.setFontSize(8)
-
-    // No
-    pdf.setTextColor(140, 140, 140)
-    pdf.text(row.no, COLS.no.x + 1, textTop)
-    // Date
-    pdf.setTextColor(50, 50, 50)
-    pdf.text(row.date, COLS.date.x, textTop)
-    // Type (warnai sesuai jenis)
-    pdf.setFont('helvetica', 'bold')
-    pdf.setTextColor(
-      row.isExpense ? 185 : 22,
-      row.isExpense ? 28 : 130,
-      row.isExpense ? 28 : 90
-    )
-    pdf.text(row.type, COLS.type.x, textTop)
+  if (sorted.length === 0) {
+    const emptyH = 24
     pdf.setFont('helvetica', 'normal')
-    // Person
-    pdf.setTextColor(50, 50, 50)
-    pdf.text(identityLines, COLS.person.x, textTop)
-    // Amount (rata kanan)
-    pdf.text(row.amount, COLS.amount.x + COLS.amount.w, textTop, {
-      align: 'right',
+    pdf.setFontSize(8.5)
+    setColor(COLOR.muted)
+    pdf.text('No transactions recorded for this period.', PAGE_WIDTH / 2, y + 13, {
+      align: 'center',
     })
-    // Purpose / Notes
-    pdf.setTextColor(80, 80, 80)
-    pdf.text(purposeLines, COLS.purpose.x, textTop)
+    y += emptyH
+    setDraw(COLOR.border)
+    pdf.setLineWidth(0.22)
+    pdf.line(MARGIN, y, CONTENT_RIGHT, y)
+  } else {
+    sorted.forEach((entry, index) => {
+      const isExpense = entry.type === 'expense'
+      const personText = entry.person_name?.trim() || '-'
+      const purposeText = entry.purpose?.trim() || (entry.notes?.trim() ? '' : '-')
+      const notesText = entry.notes?.trim() || ''
 
-    y += rowH
-    pdf.setDrawColor(232, 236, 240)
-    pdf.line(PAGE_MARGIN, y, CONTENT_RIGHT, y)
-  })
+      pdf.setFont('helvetica', 'normal')
+      pdf.setFontSize(7.8)
+      const personLines = pdf.splitTextToSize(personText, COLS.person.w) as string[]
+      const purposeLines = purposeText
+        ? (pdf.splitTextToSize(purposeText, COLS.purpose.w) as string[])
+        : []
 
-  // ---- Baris total ----
-  if (y + 20 > 276) {
-    pdf.addPage()
-    y = drawTableHeader(PAGE_MARGIN + 4)
+      pdf.setFontSize(6.9)
+      const notesLines = notesText
+        ? (pdf.splitTextToSize(notesText, COLS.purpose.w) as string[])
+        : []
+
+      const purposeBlockH =
+        purposeLines.length * LINE_H_BODY +
+        (purposeLines.length > 0 && notesLines.length > 0 ? PURPOSE_NOTES_GAP : 0) +
+        notesLines.length * LINE_H_NOTES
+
+      const personBlockH = personLines.length * LINE_H_BODY
+      const contentH = Math.max(4.6, personBlockH, purposeBlockH)
+      const rowH = ROW_PAD_TOP + contentH + ROW_PAD_BOTTOM
+
+      if (y + rowH > CONTENT_BOTTOM) {
+        pdf.addPage()
+        y = drawTableHeader(drawContinuationHeader())
+      }
+
+      // Subtle zebra fill on odd rows (open editorial look, no outer box borders)
+      if (index % 2 === 1) {
+        setFill(COLOR.surface)
+        pdf.rect(MARGIN, y, CONTENT_W, rowH, 'F')
+      }
+
+      const baseline = y + ROW_PAD_TOP + 2.7
+
+      // #
+      pdf.setFont('helvetica', 'normal')
+      pdf.setFontSize(7.2)
+      setColor(COLOR.subtle)
+      pdf.text(String(index + 1), COLS.no.x + 1.5, baseline)
+
+      // Date
+      pdf.setFontSize(7.7)
+      setColor(COLOR.text)
+      pdf.text(formatDateShort(entry.transaction_date), COLS.date.x, baseline)
+
+      // Type pill badge
+      const pillW = 14.5
+      const pillH = 4.2
+      const pillY = baseline - 3.05
+      setFill(isExpense ? COLOR.redBg : COLOR.emeraldBg)
+      pdf.roundedRect(COLS.type.x, pillY, pillW, pillH, 1.4, 1.4, 'F')
+      pdf.setFont('helvetica', 'bold')
+      pdf.setFontSize(6.2)
+      setColor(isExpense ? COLOR.redText : COLOR.emeraldText)
+      pdf.text(
+        isExpense ? 'Expense' : 'Top-up',
+        COLS.type.x + pillW / 2,
+        pillY + 2.95,
+        { align: 'center' }
+      )
+
+      // Person
+      pdf.setFont('helvetica', 'normal')
+      pdf.setFontSize(7.7)
+      setColor(COLOR.text)
+      personLines.forEach((line, i) => {
+        pdf.text(line, COLS.person.x, baseline + i * LINE_H_BODY)
+      })
+
+      // Purpose & Notes stacked cleanly
+      let purposeCursorY = baseline
+      if (purposeLines.length > 0) {
+        pdf.setFont('helvetica', 'normal')
+        pdf.setFontSize(7.8)
+        setColor(COLOR.ink)
+        purposeLines.forEach((line) => {
+          pdf.text(line, COLS.purpose.x, purposeCursorY)
+          purposeCursorY += LINE_H_BODY
+        })
+      }
+      if (notesLines.length > 0) {
+        if (purposeLines.length > 0) {
+          purposeCursorY += PURPOSE_NOTES_GAP - (LINE_H_BODY - LINE_H_NOTES)
+        }
+        pdf.setFont('helvetica', 'normal')
+        pdf.setFontSize(6.9)
+        setColor(COLOR.muted)
+        notesLines.forEach((line) => {
+          pdf.text(line, COLS.purpose.x, purposeCursorY)
+          purposeCursorY += LINE_H_NOTES
+        })
+      }
+
+      // Amount (right-aligned, signed & color-coded)
+      const amountLabel = `${isExpense ? '- ' : '+ '}${formatMoney(entry.amount)}`
+      pdf.setFont('helvetica', 'bold')
+      const amountSize = fitFontSize(amountLabel, COLS.amount.w - 2, 7.8, 6.2)
+      pdf.setFontSize(amountSize)
+      setColor(isExpense ? COLOR.redText : COLOR.emeraldText)
+      pdf.text(amountLabel, COLS.amount.x + COLS.amount.w - 1, baseline, {
+        align: 'right',
+      })
+
+      y += rowH
+      const isLast = index === sorted.length - 1
+      setDraw(isLast ? COLOR.ruleStrong : COLOR.border)
+      pdf.setLineWidth(isLast ? 0.35 : 0.2)
+      pdf.line(MARGIN, y, CONTENT_RIGHT, y)
+    })
   }
-  y += 2
-  pdf.setDrawColor(30, 30, 30)
-  pdf.setLineWidth(0.4)
-  pdf.line(PAGE_MARGIN, y, CONTENT_RIGHT, y)
-  pdf.setLineWidth(0.2)
 
-  // Label di kiri (x=126 sejajar kolom Purpose), value rata kanan di ujung tabel (x=196).
-  // Gap lebar antara label & value => tidak akan tumpang tindih.
-  const labelX = COLS.purpose.x
-  const valueRightX = CONTENT_RIGHT
-  const totalRows: Array<[string, string, boolean]> = [
-    ['Total Top-up', formatRupiah(balance.totalTopup), false],
-    ['Total Spent', formatRupiah(balance.totalSpent), false],
-    ['Remaining Balance', formatRupiah(balance.balance), true],
-  ]
-
-  y += 6
-  totalRows.forEach(([label, value, emphasize], i) => {
-    if (i === 2) {
-      // Baris Remaining dipisah garis tipis
-      pdf.setDrawColor(226, 232, 240)
-      pdf.line(labelX, y - 4.5, CONTENT_RIGHT, y - 4.5)
-    }
-    pdf.setFont('helvetica', emphasize ? 'bold' : 'normal')
-    pdf.setFontSize(emphasize ? 10 : 9)
-    pdf.setTextColor(emphasize ? 20 : 90, emphasize ? 20 : 90, emphasize ? 20 : 90)
-    pdf.text(label, labelX, y)
-    pdf.setFont('helvetica', 'bold')
-    pdf.setTextColor(20, 20, 20)
-    pdf.text(value, valueRightX, y, { align: 'right' })
-    y += emphasize ? 6 : 5
-  })
-
-  pdf.setTextColor(0, 0, 0)
-  pdf.setFont('helvetica', 'normal')
-  drawFooter()
-
-  pdf.save(`petty-cash-${period.name.replace(/[^a-z0-9-]/gi, '-')}.pdf`)
+  drawFooters()
+  pdf.save(buildSafeFilename(period.name))
 }
