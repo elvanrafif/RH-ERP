@@ -71,7 +71,7 @@ export function buildInvoiceRevenueData(
     const paidAmount = items
       .filter((item) => {
         if (item.status !== PAYMENT_ITEM_STATUS.SUCCESS) return false
-        const paymentDate = item.paymentDate || inv.updated
+        const paymentDate = item.paymentDate || inv.updated || ''
         return isWithinDateFilter(paymentDate, filter, appliedStart, appliedEnd)
       })
       .reduce((sum, item) => sum + (Number(item.amount) || 0), 0)

@@ -13,7 +13,7 @@ import Logo from '@/assets/rh-studio-transparent.png'
 import type { User } from '@/types'
 
 interface AuthContextType {
-  user: User | null | undefined
+  user: User | null
   permissions: string[]
   can: (permission: string) => boolean
   isSuperAdmin: boolean
@@ -114,7 +114,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user: userData, permissions, can, isSuperAdmin, isLoading }}
+      value={{
+        user: userData ?? null,
+        permissions,
+        can,
+        isSuperAdmin,
+        isLoading,
+      }}
     >
       {children}
     </AuthContext.Provider>

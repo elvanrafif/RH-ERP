@@ -25,6 +25,23 @@ export default function PublicVerificationPage() {
   const { generatePdf } = useDocumentExport(captureRef)
 
   useEffect(() => {
+    const robots = document.createElement('meta')
+    robots.name = 'robots'
+    robots.content = 'noindex, nofollow'
+    document.head.appendChild(robots)
+
+    const referrer = document.createElement('meta')
+    referrer.name = 'referrer'
+    referrer.content = 'no-referrer'
+    document.head.appendChild(referrer)
+
+    return () => {
+      document.head.removeChild(robots)
+      document.head.removeChild(referrer)
+    }
+  }, [])
+
+  useEffect(() => {
     if (isCapturing && captureRef.current) {
       setTimeout(() => runDownloadProcess(), 500)
     }
