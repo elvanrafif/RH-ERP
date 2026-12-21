@@ -76,10 +76,11 @@ export function useInvoices({ filters, page }: UseInvoicesOptions) {
   const createMutation = useMutation({
     mutationFn: async ({ type, clientId }: CreateInvoicePayload) => {
       const prefix = type.toUpperCase().substring(0, 3)
-      const timestamp = Date.now().toString().slice(-6)
+      const period = new Date().toISOString().slice(0, 7).replace('-', '')
+      const suffix = Math.random().toString(36).substring(2, 7).toUpperCase()
 
       return await pb.collection('invoices').create({
-        invoice_number: `INV-${prefix}-${timestamp}`,
+        invoice_number: `INV-${prefix}-${period}-${suffix}`,
         client_id: clientId,
         type,
         date: new Date(),

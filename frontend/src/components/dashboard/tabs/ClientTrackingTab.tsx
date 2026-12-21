@@ -14,6 +14,7 @@ import {
 import { useClientTracking } from '@/hooks/useClientTracking'
 import type { ServiceFilter, YearFilter } from '@/hooks/useClientTracking'
 import { exportClientTrackingExcel } from '@/pages/clientTracking/exportClientTrackingExcel'
+import { logger } from '@/lib/logger'
 import { SemesterCard } from './SemesterCard'
 
 const SERVICE_FILTER_OPTIONS: Array<{ value: ServiceFilter; label: string }> = [
@@ -45,7 +46,7 @@ export function ClientTrackingTab() {
       await exportClientTrackingExcel({ year, serviceFilter, s1, s2 })
       toast.success('Excel berhasil di-export.')
     } catch (error) {
-      console.error('Failed to export client tracking Excel:', error)
+      logger.error('Failed to export client tracking Excel:', error)
       toast.error('Gagal export Excel. Silakan coba lagi.')
     } finally {
       setIsExporting(false)

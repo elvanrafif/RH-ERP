@@ -199,7 +199,7 @@ export default function InvoiceDetailPage() {
           selectedClientData?.company_name || 'document',
           type,
           activeTermin,
-          invoice?.items ?? [],
+          items,
           selectedClientData?.salutation
         )
         await generatePdf(`${fileName}.pdf`)

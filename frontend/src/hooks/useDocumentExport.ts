@@ -1,4 +1,5 @@
 import type { RefObject } from 'react'
+import { logger } from '@/lib/logger'
 
 export function useDocumentExport(ref: RefObject<HTMLDivElement | null>) {
   const generateJpeg = async (): Promise<Blob | null> => {
@@ -15,7 +16,7 @@ export function useDocumentExport(ref: RefObject<HTMLDivElement | null>) {
       const res = await fetch(dataUrl)
       return await res.blob()
     } catch (err) {
-      console.error('Failed to generate document image:', err)
+      logger.error('Failed to generate document image:', err)
       return null
     }
   }

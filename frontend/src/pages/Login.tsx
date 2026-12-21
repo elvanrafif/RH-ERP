@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { pb } from '@/lib/pocketbase'
 import { SESSION_LAST_ACTIVITY_KEY } from '@/lib/constant'
+import { logger } from '@/lib/logger'
 import { motion } from 'framer-motion'
 import Logo from '@/assets/rh-studio-transparent.png'
 
@@ -36,7 +37,7 @@ export default function Login() {
         navigate('/')
       }
     } catch (err: any) {
-      console.error(err?.message ?? err)
+      logger.error(err?.message ?? err)
       const msg = 'Incorrect email or password.'
       setError(msg)
       toast.error(msg)

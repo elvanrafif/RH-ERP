@@ -111,7 +111,7 @@ export default function QuotationEditor() {
         const fileName = buildQuotationFileName(
           selectedClientData?.company_name || 'document',
           selectedClientData?.salutation,
-          quotation?.project_area
+          projectArea
         )
         await generatePdf(`${fileName}.pdf`)
         toast.success('PDF downloaded successfully')
@@ -159,7 +159,7 @@ export default function QuotationEditor() {
       const jpegName = buildQuotationFileName(
         selectedClientData?.company_name || 'document',
         selectedClientData?.salutation,
-        quotation?.project_area
+        projectArea
       )
       formData.append('document_file', blob, `${jpegName}.jpg`)
     }

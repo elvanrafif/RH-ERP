@@ -1,4 +1,4 @@
-import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { pb } from '@/lib/pocketbase'
 import { PETTY_CASH_COLLECTION } from '@/lib/constant'
 import { appendReceipts } from '@/lib/pettyCash/receipt'
@@ -20,16 +20,15 @@ export function usePettyCashList() {
   })
 }
 
-export function usePettyCashEntryLists(ids: string[]) {
-  return useQueries({
-    queries: ids.map((id) => ({
-      queryKey: ['petty-cash', id, 'entries'],
-      queryFn: () =>
-        pb.collection(PETTY_CASH_COLLECTION.ENTRY).getFullList<PettyCashEntry>({
-          filter: `petty_cash_id = "${id}"`,
-          sort: 'transaction_date,created',
-        }),
-    })),
+export function useAllPettyCashEntries(enabled = true) {
+  return useQuery({
+    queryKey: ['petty-cash', 'entries-all'],
+    queryFn: () =>
+      pb.collection(PETTY_CASH_COLLECTION.ENTRY).getFullList<PettyCashEntry>({
+        sort: 'transaction_date,created',
+        fields: 'id,petty_cash_id,type,amount',
+      }),
+    enabled,
   })
 }
 
