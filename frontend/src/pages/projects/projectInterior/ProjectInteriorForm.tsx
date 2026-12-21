@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import type { Project } from '@/types'
@@ -71,6 +72,13 @@ export function ProjectInteriorForm({
   })
 
   const clientId = form.watch('client_id')
+  const prevClientRef = useRef(clientId)
+  useEffect(() => {
+    if (prevClientRef.current !== clientId) {
+      prevClientRef.current = clientId
+      form.setValue('invoice_id', '__none__')
+    }
+  }, [clientId, form])
 
   const { linkedInvoices } = useLinkedInvoices('interior', clientId, isSuperAdmin && !!clientId)
   const { mutate, isPending } = useProjectMutation(initialData, onSuccess)
