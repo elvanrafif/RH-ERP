@@ -1,3 +1,5 @@
+import type { TermItem } from './lib/invoicing/termCalculation'
+
 export interface User {
   id: string
   name: string
@@ -130,7 +132,7 @@ export interface Invoice {
   total_amount: number
   discount_percent?: number
   bank_details?: string
-  items?: any[]
+  items?: TermItem[]
   payment_dates?: string[]
   is_fully_paid?: boolean
   expand?: {
@@ -138,6 +140,13 @@ export interface Invoice {
   }
   created: string
   updated: string
+}
+
+export interface QuotationItem {
+  description?: string
+  quantity?: number
+  price?: number
+  [key: string]: unknown
 }
 
 export interface Quotation {
@@ -152,7 +161,7 @@ export interface Quotation {
   discount_percent: number
   total_price: number
   bank_details?: string
-  items?: any[]
+  items?: QuotationItem[]
   paid_date?: string
   expand?: {
     client_id?: Client

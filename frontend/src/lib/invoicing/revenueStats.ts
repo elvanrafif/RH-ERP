@@ -1,5 +1,6 @@
 import { isWithinDateFilter } from './dateFilter'
 import { PAYMENT_ITEM_STATUS } from '@/lib/constant'
+import type { TermItem } from './termCalculation'
 
 interface ChartEntry {
   name: string
@@ -8,18 +9,38 @@ interface ChartEntry {
   [key: string]: unknown
 }
 
+export interface InvoiceRecordLike {
+  id: string
+  invoice_number?: string
+  type?: string
+  category?: string
+  division?: string
+  total_amount?: number
+  amount?: number
+  updated?: string
+  items?: TermItem[] | string | null
+  expand?: {
+    client_id?: { company_name?: string; name?: string }
+    project_id?: { expand?: { client_id?: { company_name?: string; name?: string } } }
+  }
+}
+
+export interface RealizedInvoiceItem extends InvoiceRecordLike {
+  paidAmount: number
+}
+
 export interface InvoiceRevenueData {
   totalActual: number
   chartData: ChartEntry[]
-  topInvoices: any[]
+  topInvoices: RealizedInvoiceItem[]
 }
 
-function parseInvoiceItems(raw: unknown): any[] {
-  if (Array.isArray(raw)) return raw
+function parseInvoiceItems(raw: unknown): TermItem[] {
+  if (Array.isArray(raw)) return raw as TermItem[]
   if (typeof raw === 'string') {
     try {
       const parsed = JSON.parse(raw)
-      return Array.isArray(parsed) ? parsed : []
+      return Array.isArray(parsed) ? (parsed as TermItem[]) : []
     } catch {
       return []
     }
@@ -28,7 +49,7 @@ function parseInvoiceItems(raw: unknown): any[] {
 }
 
 export function buildInvoiceRevenueData(
-  invoices: any[],
+  invoices: InvoiceRecordLike[],
   filter: string,
   appliedStart: string,
   appliedEnd: string
@@ -41,19 +62,19 @@ export function buildInvoiceRevenueData(
   }
   let totalActual = 0
 
-  const realizedInvoices: any[] = []
+  const realizedInvoices: RealizedInvoiceItem[] = []
 
   for (const inv of invoices) {
     const items = parseInvoiceItems(inv.items)
     if (items.length === 0) continue
 
     const paidAmount = items
-      .filter((item: any) => {
+      .filter((item) => {
         if (item.status !== PAYMENT_ITEM_STATUS.SUCCESS) return false
         const paymentDate = item.paymentDate || inv.updated
         return isWithinDateFilter(paymentDate, filter, appliedStart, appliedEnd)
       })
-      .reduce((sum: number, item: any) => sum + (Number(item.amount) || 0), 0)
+      .reduce((sum, item) => sum + (Number(item.amount) || 0), 0)
 
     if (paidAmount <= 0) continue
 

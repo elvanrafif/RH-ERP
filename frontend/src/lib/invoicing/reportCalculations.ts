@@ -113,8 +113,32 @@ export function getPreviousPeriod(period: ReportPeriod): ReportPeriod {
   return { ...period, year: period.year - 1 }
 }
 
+interface ReportClient {
+  company_name: string
+  salutation?: string
+}
+
+export interface ReportInvoice {
+  id: string
+  invoice_number?: string
+  type?: string
+  status?: string
+  items?: TermItem[] | string | null
+  expand?: { client_id?: ReportClient }
+}
+
+export interface ReportQuotation {
+  id: string
+  quotation_number?: string
+  status?: string
+  total_price?: number
+  paid_date?: string
+  created?: string
+  expand?: { client_id?: ReportClient }
+}
+
 export function getInvoiceRevenue(
-  invoices: any[],
+  invoices: ReportInvoice[],
   period: ReportPeriod,
   projectType: ProjectTypeFilter
 ): number {
@@ -134,7 +158,7 @@ export function getInvoiceRevenue(
 }
 
 export function getQuotationRevenue(
-  quotations: any[],
+  quotations: ReportQuotation[],
   period: ReportPeriod
 ): number {
   return quotations
@@ -147,8 +171,8 @@ export function getQuotationRevenue(
 }
 
 export function buildBarChartData(
-  invoices: any[],
-  quotations: any[],
+  invoices: ReportInvoice[],
+  quotations: ReportQuotation[],
   period: ReportPeriod,
   projectType: ProjectTypeFilter
 ): BarChartEntry[] {
@@ -215,7 +239,7 @@ export function buildBarChartData(
 }
 
 export function buildInvoiceRows(
-  invoices: any[],
+  invoices: ReportInvoice[],
   period: ReportPeriod,
   projectType: ProjectTypeFilter
 ): InvoiceReportRow[] {
@@ -244,7 +268,7 @@ export function buildInvoiceRows(
 }
 
 export function buildQuotationRows(
-  quotations: any[],
+  quotations: ReportQuotation[],
   period: ReportPeriod
 ): QuotationReportRow[] {
   return quotations
@@ -267,8 +291,8 @@ export function buildQuotationRows(
 }
 
 export function buildRevenueReportData(
-  invoices: any[],
-  quotations: any[],
+  invoices: ReportInvoice[],
+  quotations: ReportQuotation[],
   period: ReportPeriod,
   projectType: ProjectTypeFilter
 ): RevenueReportData {

@@ -10,9 +10,10 @@ import { useQuery } from '@tanstack/react-query'
 import { pb } from '@/lib/pocketbase'
 import { motion } from 'framer-motion'
 import Logo from '@/assets/rh-studio-transparent.png'
+import type { User } from '@/types'
 
 interface AuthContextType {
-  user: any
+  user: User | null | undefined
   permissions: string[]
   can: (permission: string) => boolean
   isSuperAdmin: boolean
@@ -44,9 +45,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!authModel?.id) return null
 
       // Expand 'roleId' untuk menarik array permissions dari collection 'roles'
-      return await pb.collection('users').getOne(authModel.id, {
-        expand: 'roleId',
-      })
+      return await pb
+        .collection('users')
+        .getOne<User & { expand?: { roleId?: { permissions?: string[] } } }>(
+          authModel.id,
+          {
+            expand: 'roleId',
+          }
+        )
     },
     enabled: !!authModel?.id,
     staleTime: Infinity,
