@@ -286,3 +286,21 @@ describe('getInvoiceGrandTotal', () => {
     )
   })
 })
+
+describe('extra_works handling', () => {
+  it('does not reduce a following settlement when extra_works appears before it', () => {
+    const result = recalculateTermItems(
+      [
+        { percent: '40%', amount: 0 },
+        { percent: '', termType: 'extra_works', amount: 15_000_000 },
+        { percent: 'Settlement', amount: 0 },
+      ],
+      100_000_000,
+      'interior'
+    )
+
+    assert.equal(result[0].amount, 40_000_000)
+    assert.equal(result[1].amount, 15_000_000)
+    assert.equal(result[2].amount, 60_000_000)
+  })
+})

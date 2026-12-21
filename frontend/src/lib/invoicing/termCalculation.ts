@@ -145,7 +145,9 @@ export function recalculateTermItems(
         newAmount = Number(item.amount) || 0
       }
     }
-    runningTotal += newAmount
+    if (type !== 'extra_works') {
+      runningTotal += newAmount
+    }
     return { ...item, amount: newAmount }
   })
 }
