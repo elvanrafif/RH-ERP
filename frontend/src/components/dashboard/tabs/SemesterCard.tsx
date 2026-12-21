@@ -5,12 +5,13 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Badge } from '@/components/ui/badge'
 import { formatRupiah } from '@/lib/helpers'
 import { formatClientName } from '@/components/shared/ClientName'
+import { sumUniqueInvoiceAmount } from '@/hooks/useClientTracking'
 import { useNavigate } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
 
 const TYPE_LABELS: Record<Project['type'], string> = {
-  architecture: 'Architecture',
-  civil: 'Civil',
+  architecture: 'Design',
+  civil: 'Build',
   interior: 'Interior',
 }
 
@@ -34,20 +35,29 @@ interface ClientGroup {
 }
 
 function groupByClient(projects: Project[]): ClientGroup[] {
-  const map = new Map<string, ClientGroup>()
+  const map = new Map<string, Project[]>()
+  const names = new Map<string, string>()
+
   for (const p of projects) {
     const clientId = p.client ?? 'unknown'
-    const clientName = p.expand?.client
-      ? formatClientName(p.expand.client)
-      : '—'
     if (!map.has(clientId)) {
-      map.set(clientId, { clientId, clientName, projects: [], totalValue: 0 })
+      map.set(clientId, [])
+      names.set(
+        clientId,
+        p.expand?.client ? formatClientName(p.expand.client) : '—',
+      )
     }
-    const group = map.get(clientId)!
-    group.projects.push(p)
-    group.totalValue += p.expand?.invoice_id?.total_amount ?? 0
+    map.get(clientId)!.push(p)
   }
-  return Array.from(map.values()).sort((a, b) => b.totalValue - a.totalValue)
+
+  return Array.from(map.entries())
+    .map(([clientId, clientProjects]) => ({
+      clientId,
+      clientName: names.get(clientId) ?? '—',
+      projects: clientProjects,
+      totalValue: sumUniqueInvoiceAmount(clientProjects),
+    }))
+    .sort((a, b) => b.totalValue - a.totalValue)
 }
 
 interface ClientRowProps {
@@ -107,9 +117,15 @@ function ClientRow({ group }: ClientRowProps) {
                 {project.status.replace(/_/g, ' ')}
               </Badge>
               <span className="flex-1" />
-              <span className="text-xs text-slate-500 tabular-nums whitespace-nowrap">
-                {formatRupiah(project.expand?.invoice_id?.total_amount ?? 0)}
-              </span>
+              {project.expand?.invoice_id ? (
+                <span className="text-xs text-slate-500 tabular-nums whitespace-nowrap">
+                  {formatRupiah(project.expand.invoice_id.total_amount ?? 0)}
+                </span>
+              ) : (
+                <span className="text-xs italic text-slate-400 whitespace-nowrap">
+                  No invoice
+                </span>
+              )}
             </div>
           ))}
         </div>
@@ -131,10 +147,7 @@ export function SemesterCard({
   projects,
   isLoading,
 }: SemesterCardProps) {
-  const totalValue = projects.reduce(
-    (sum, p) => sum + (p.expand?.invoice_id?.total_amount ?? 0),
-    0
-  )
+  const totalValue = sumUniqueInvoiceAmount(projects)
   const groups = groupByClient(projects)
 
   return (

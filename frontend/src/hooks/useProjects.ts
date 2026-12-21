@@ -48,6 +48,7 @@ export function useProjects({ projectType, statusFilter }: UseProjectsOptions) {
       pb.collection('projects').update(id, { status }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['projects'] })
+      queryClient.invalidateQueries({ queryKey: ['client-tracking'] })
       toast.success('Status updated')
     },
   })
@@ -56,6 +57,7 @@ export function useProjects({ projectType, statusFilter }: UseProjectsOptions) {
     mutationFn: (id: string) => pb.collection('projects').delete(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['projects'] })
+      queryClient.invalidateQueries({ queryKey: ['client-tracking'] })
       toast.success('Project deleted')
     },
     onError: () => toast.error('Failed to delete project'),
@@ -82,6 +84,7 @@ export function useProjectMutation(
         : pb.collection('projects').create(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['projects'] })
+      queryClient.invalidateQueries({ queryKey: ['client-tracking'] })
       toast.success(
         initialData ? 'Project updated successfully' : 'Project created successfully'
       )
