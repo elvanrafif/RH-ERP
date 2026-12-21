@@ -161,7 +161,8 @@ export function buildBarChartData(
         quarter: Math.ceil((idx + 1) / 3),
       }
       const invoiceValue = getInvoiceRevenue(invoices, p, projectType)
-      const quotationValue = getQuotationRevenue(quotations, p)
+      const quotationValue =
+        projectType === 'all' ? getQuotationRevenue(quotations, p) : 0
       return {
         label,
         invoiceValue,
@@ -180,7 +181,8 @@ export function buildBarChartData(
         quarter: q,
       }
       const invoiceValue = getInvoiceRevenue(invoices, p, projectType)
-      const quotationValue = getQuotationRevenue(quotations, p)
+      const quotationValue =
+        projectType === 'all' ? getQuotationRevenue(quotations, p) : 0
       return {
         label: `Q${q}`,
         invoiceValue,
@@ -200,7 +202,8 @@ export function buildBarChartData(
       quarter: 1,
     }
     const invoiceValue = getInvoiceRevenue(invoices, p, projectType)
-    const quotationValue = getQuotationRevenue(quotations, p)
+    const quotationValue =
+      projectType === 'all' ? getQuotationRevenue(quotations, p) : 0
     return {
       label: String(y),
       invoiceValue,
@@ -269,11 +272,16 @@ export function buildRevenueReportData(
   period: ReportPeriod,
   projectType: ProjectTypeFilter
 ): RevenueReportData {
+  const includeQuotations = projectType === 'all'
   const invoiceRevenue = getInvoiceRevenue(invoices, period, projectType)
-  const quotationRevenue = getQuotationRevenue(quotations, period)
+  const quotationRevenue = includeQuotations
+    ? getQuotationRevenue(quotations, period)
+    : 0
   const prev = getPreviousPeriod(period)
   const prevInvoice = getInvoiceRevenue(invoices, prev, projectType)
-  const prevQuotation = getQuotationRevenue(quotations, prev)
+  const prevQuotation = includeQuotations
+    ? getQuotationRevenue(quotations, prev)
+    : 0
   return {
     statCards: {
       totalRevenue: invoiceRevenue + quotationRevenue,
@@ -284,10 +292,14 @@ export function buildRevenueReportData(
         prevInvoice + prevQuotation
       ),
       invoiceChange: calcChange(invoiceRevenue, prevInvoice),
-      quotationChange: calcChange(quotationRevenue, prevQuotation),
+      quotationChange: includeQuotations
+        ? calcChange(quotationRevenue, prevQuotation)
+        : 0,
     },
     barChartData: buildBarChartData(invoices, quotations, period, projectType),
     invoiceRows: buildInvoiceRows(invoices, period, projectType),
-    quotationRows: buildQuotationRows(quotations, period),
+    quotationRows: includeQuotations
+      ? buildQuotationRows(quotations, period)
+      : [],
   }
 }

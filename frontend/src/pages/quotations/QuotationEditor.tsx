@@ -122,21 +122,36 @@ export default function QuotationEditor() {
   }
 
   const handleSave = async () => {
+    const effectiveArea = isRestricted
+      ? quotation?.project_area || 0
+      : projectArea
+    const effectiveContract = effectiveArea * pricePerMeter
+    const effectiveGrandTotal =
+      discountPercent > 0
+        ? effectiveContract * (1 - discountPercent / 100)
+        : effectiveContract
+
     const formData = new FormData()
     formData.append('client_id', selectedClientId)
     formData.append('quotation_number', quotationNumber)
-    formData.append('status', status)
-    formData.append('paid_date', paidDate)
+    if (!isRestricted) {
+      formData.append('status', status)
+      formData.append('paid_date', paidDate)
+      formData.append('project_area', String(projectArea))
+      formData.append('bank_details', bankDetails)
+    }
     formData.append('address', address)
-    formData.append('project_area', String(projectArea))
     formData.append('price_per_meter', String(pricePerMeter))
     formData.append('discount_percent', String(discountPercent))
-    formData.append('total_price', String(grandTotal))
-    formData.append('bank_details', bankDetails)
+    formData.append('total_price', String(effectiveGrandTotal))
     formData.append(
       'items',
       JSON.stringify([
-        { description: 'Design & Architecture Services', quantity: projectArea, price: pricePerMeter },
+        {
+          description: 'Design & Architecture Services',
+          quantity: effectiveArea,
+          price: pricePerMeter,
+        },
       ])
     )
     const blob = await generateJpeg()

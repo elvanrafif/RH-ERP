@@ -144,14 +144,12 @@ export function buildWorkloadData(
     if (type === PROJECT_TYPE.CIVIL || type === DIVISION.CIVIL) {
       civilTotal.count++
       civilTotal.value += projectValue
-      const vendorName = p.expand?.vendor?.name
-      if (vendorName) {
-        if (!civilStats[vendorName])
-          civilStats[vendorName] = { count: 0, value: 0, projects: [] }
-        civilStats[vendorName].count += 1
-        civilStats[vendorName].value += projectValue
-        civilStats[vendorName].projects.push(clientName)
-      }
+      const bucket = p.expand?.vendor?.name || 'Unassigned'
+      if (!civilStats[bucket])
+        civilStats[bucket] = { count: 0, value: 0, projects: [] }
+      civilStats[bucket].count += 1
+      civilStats[bucket].value += projectValue
+      civilStats[bucket].projects.push(clientName)
     } else {
       const assignees: string[] = Array.isArray(p.assignee)
         ? p.assignee
@@ -160,6 +158,8 @@ export function buildWorkloadData(
           : []
       let addedToArch = false
       let addedToInt = false
+      let matchedArchBucket = false
+      let matchedIntBucket = false
       assignees.forEach((userId: string) => {
         const picName = userMap.get(userId)
         if (!picName) return
@@ -176,6 +176,7 @@ export function buildWorkloadData(
             archStats[picName].count += 1
             archStats[picName].value += projectValue
             archStats[picName].projects.push(clientName)
+            matchedArchBucket = true
           }
         } else if (type === PROJECT_TYPE.INTERIOR) {
           if (!addedToInt) {
@@ -187,9 +188,36 @@ export function buildWorkloadData(
             interiorStats[picName].count += 1
             interiorStats[picName].value += projectValue
             interiorStats[picName].projects.push(clientName)
+            matchedIntBucket = true
           }
         }
       })
+
+      if (
+        (type === PROJECT_TYPE.ARCHITECTURE ||
+          type === DIVISION.ARCHITECTURE) &&
+        !matchedArchBucket
+      ) {
+        if (!addedToArch) {
+          archTotal.count++
+          archTotal.value += projectValue
+        }
+        if (!archStats.Unassigned)
+          archStats.Unassigned = { count: 0, value: 0, projects: [] }
+        archStats.Unassigned.count += 1
+        archStats.Unassigned.value += projectValue
+        archStats.Unassigned.projects.push(clientName)
+      } else if (type === PROJECT_TYPE.INTERIOR && !matchedIntBucket) {
+        if (!addedToInt) {
+          interiorTotal.count++
+          interiorTotal.value += projectValue
+        }
+        if (!interiorStats.Unassigned)
+          interiorStats.Unassigned = { count: 0, value: 0, projects: [] }
+        interiorStats.Unassigned.count += 1
+        interiorStats.Unassigned.value += projectValue
+        interiorStats.Unassigned.projects.push(clientName)
+      }
     }
   })
 

@@ -49,7 +49,12 @@ export function useArchitectureToBuildConversion(picFilter?: string) {
 
   let architectureList = allArchitecture
   if (picFilter) {
-    architectureList = allArchitecture.filter((p) => p.assignee === picFilter)
+    architectureList = allArchitecture.filter((p) => {
+      const assignee = p.assignee as string | string[] | undefined
+      return Array.isArray(assignee)
+        ? assignee.includes(picFilter)
+        : assignee === picFilter
+    })
   }
 
   const converted: ConversionProject[] = []
