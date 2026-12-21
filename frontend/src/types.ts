@@ -93,6 +93,7 @@ export interface Project {
       id: string
       invoice_number: string
       total_amount: number
+      discount_percent?: number
       items: Array<{ amount: number; status?: string; paymentDate?: string }>
       type: string
     }
@@ -127,6 +128,7 @@ export interface Invoice {
   price_per_meter: number
   project_area: number
   total_amount: number
+  discount_percent?: number
   bank_details?: string
   items?: any[]
   payment_dates?: string[]

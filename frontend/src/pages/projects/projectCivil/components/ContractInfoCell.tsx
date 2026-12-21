@@ -1,6 +1,7 @@
 import type { Project } from '@/types'
 import { CalendarRange, ArrowRight } from 'lucide-react'
 import { formatDate, formatRupiah, calculateDuration } from '@/lib/helpers'
+import { getInvoiceGrandTotal } from '@/lib/invoicing/termCalculation'
 
 interface ContractInfoCellProps {
   project: Project
@@ -8,7 +9,9 @@ interface ContractInfoCellProps {
 }
 
 export function ContractInfoCell({ project, isSuperAdmin }: ContractInfoCellProps) {
-  const value = project.expand?.invoice_id?.total_amount
+  const value = project.expand?.invoice_id
+    ? getInvoiceGrandTotal(project.expand.invoice_id)
+    : undefined
   const start = project.start_date
   const end = project.end_date
   const duration = start && end ? calculateDuration(start, end) : ''

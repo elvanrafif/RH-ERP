@@ -8,6 +8,7 @@ import {
   formatTermPercent,
   isInvoiceFullyPaid,
   calculatePaidSummary,
+  getInvoiceGrandTotal,
 } from './termCalculation.ts'
 
 describe('payment term types', () => {
@@ -256,6 +257,32 @@ describe('overpayment', () => {
     assert.equal(
       calculatePaidSummary(items, 10_000_000).remainingPayment,
       6_000_000
+    )
+  })
+})
+
+describe('getInvoiceGrandTotal', () => {
+  it('returns base total_amount when there is no discount', () => {
+    assert.equal(getInvoiceGrandTotal({ total_amount: 100_000_000 }), 100_000_000)
+    assert.equal(
+      getInvoiceGrandTotal({ total_amount: 100_000_000, discount_percent: 0 }),
+      100_000_000
+    )
+  })
+
+  it('applies discount_percent when greater than 0', () => {
+    assert.equal(
+      getInvoiceGrandTotal({ total_amount: 100_000_000, discount_percent: 10 }),
+      90_000_000
+    )
+  })
+
+  it('handles missing or null invoice safely and falls back to amount', () => {
+    assert.equal(getInvoiceGrandTotal(null), 0)
+    assert.equal(getInvoiceGrandTotal(undefined), 0)
+    assert.equal(
+      getInvoiceGrandTotal({ amount: 50_000_000, discount_percent: 20 }),
+      40_000_000
     )
   })
 })

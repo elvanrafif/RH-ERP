@@ -6,6 +6,7 @@ import {
   PROJECT_TYPE,
 } from '@/lib/constant'
 import { getProjectDeadlineDate, getDaysRemaining } from './deadline'
+import { getInvoiceGrandTotal } from '@/lib/invoicing/termCalculation'
 import type { Project } from '@/types'
 
 export interface ProjectStats {
@@ -46,7 +47,7 @@ interface StatProject {
   expand?: {
     vendor?: { name: string }
     client?: { company_name: string; salutation?: string }
-    invoice_id?: { total_amount?: number }
+    invoice_id?: { total_amount?: number; discount_percent?: number }
   }
   assignee?: string | string[]
 }
@@ -133,7 +134,9 @@ export function buildWorkloadData(
   projects.forEach((p) => {
     const type = p.type
     const projectValue =
-      p.expand?.invoice_id?.total_amount || p.value || p.total_amount || 0
+      (p.expand?.invoice_id
+        ? getInvoiceGrandTotal(p.expand.invoice_id)
+        : 0) || p.value || p.total_amount || 0
     const clientName = p.expand?.client
       ? formatClientName(p.expand.client)
       : '—'

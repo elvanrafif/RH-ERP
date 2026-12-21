@@ -68,6 +68,18 @@ export function updateTermItemType(
   return updatedItem
 }
 
+export function getInvoiceGrandTotal(
+  invoice?: {
+    total_amount?: number
+    amount?: number
+    discount_percent?: number
+  } | null
+): number {
+  const base = Number(invoice?.total_amount ?? invoice?.amount) || 0
+  const discount = Number(invoice?.discount_percent) || 0
+  return discount > 0 ? base * (1 - discount / 100) : base
+}
+
 export function calculatePaidSummary(
   items: TermItem[],
   grandTotal: number

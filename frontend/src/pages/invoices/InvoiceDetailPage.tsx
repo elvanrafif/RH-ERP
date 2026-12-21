@@ -30,7 +30,6 @@ import { derivePaymentDates } from '@/lib/invoicing/paymentDates'
 import { buildInvoiceFileName } from '@/lib/helpers'
 import {
   DEFAULT_DESIGN_PRICE_PER_METER,
-  PAYMENT_ITEM_STATUS,
   INVOICE_DEFAULT_BANK,
 } from '@/lib/constant'
 
@@ -105,10 +104,12 @@ export default function InvoiceDetailPage() {
     const price = invoice.price_per_meter || DEFAULT_DESIGN_PRICE_PER_METER
     setProjectArea(area)
     setPricePerMeter(price)
+    const discount = invoice.discount_percent || 0
     setManualTotal(invoice.total_amount || 0)
-    setDiscountPercent(invoice.discount_percent || 0)
-    const total =
+    setDiscountPercent(discount)
+    const rawTotal =
       currentType === 'design' ? area * price : invoice.total_amount || 0
+    const total = discount > 0 ? rawTotal * (1 - discount / 100) : rawTotal
     setItems(total > 0 ? recalcItems(loadedItems, total) : loadedItems)
     markAsClean()
   }, [invoice, recalcItems])
@@ -220,11 +221,9 @@ export default function InvoiceDetailPage() {
     formData.append('discount_percent', String(discountPercent))
     formData.append('project_area', String(type === 'design' ? projectArea : 0))
     formData.append('price_per_meter', String(type === 'design' ? pricePerMeter : 0))
-    const derivedStatus = items.every((i) => i.status === PAYMENT_ITEM_STATUS.SUCCESS)
-      ? 'paid'
-      : 'unpaid'
-    formData.append('status', derivedStatus)
-    formData.append('is_fully_paid', String(isInvoiceFullyPaid(items, grandTotal)))
+    const fullyPaid = isInvoiceFullyPaid(items, grandTotal)
+    formData.append('status', fullyPaid ? 'paid' : 'unpaid')
+    formData.append('is_fully_paid', String(fullyPaid))
     formData.append('active_termin', activeTermin)
     formData.append('payment_dates', JSON.stringify(derivePaymentDates(items)))
     const blob = await generateJpeg()

@@ -11,6 +11,7 @@ import { KanbanNotesSection } from '../components/KanbanNotesSection'
 import { KanbanCardFooter } from '../components/KanbanCardFooter'
 import { Pencil, Trash2, Ruler, Maximize2 } from 'lucide-react'
 import { formatRupiah } from '@/lib/helpers'
+import { getInvoiceGrandTotal } from '@/lib/invoicing/termCalculation'
 
 export interface ArchKanbanCardProps {
   task: Project
@@ -37,7 +38,9 @@ export function ArchKanbanCard({
   onEdit,
   onDelete,
 }: ArchKanbanCardProps) {
-  const contractValue = task.expand?.invoice_id?.total_amount
+  const contractValue = task.expand?.invoice_id
+    ? getInvoiceGrandTotal(task.expand.invoice_id)
+    : undefined
   const notes = task.notes
 
   return (

@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { pb } from '@/lib/pocketbase'
+import { getInvoiceGrandTotal } from '@/lib/invoicing/termCalculation'
 
 type ProjectType = 'architecture' | 'civil' | 'interior'
 
@@ -11,7 +12,7 @@ export function useProjectInvoiceStats(projectType: ProjectType) {
         filter: `type = '${projectType}' && invoice_id != '' && status != 'done' && status != 'finish'`,
         expand: 'invoice_id',
         fields:
-          'id,invoice_id,expand.invoice_id.total_amount,expand.invoice_id.items',
+          'id,invoice_id,expand.invoice_id.total_amount,expand.invoice_id.discount_percent,expand.invoice_id.items',
       })
 
       let potentialRevenue = 0
@@ -21,7 +22,7 @@ export function useProjectInvoiceStats(projectType: ProjectType) {
         const invoice = project.expand?.invoice_id
         if (!invoice) continue
 
-        potentialRevenue += invoice.total_amount ?? 0
+        potentialRevenue += getInvoiceGrandTotal(invoice)
 
         const items: Array<{
           amount: number

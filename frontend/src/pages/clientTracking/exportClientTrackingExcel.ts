@@ -3,6 +3,7 @@ import type { Project } from '@/types'
 import { sumUniqueInvoiceAmount } from '@/hooks/useClientTracking'
 import type { ServiceFilter, YearFilter } from '@/hooks/useClientTracking'
 import { formatClientName } from '@/components/shared/ClientName'
+import { getInvoiceGrandTotal } from '@/lib/invoicing/termCalculation'
 
 export interface ExportClientTrackingParams {
   year: YearFilter
@@ -347,7 +348,7 @@ function buildSemesterSheet(
       invoice
         ? {
             t: 'n',
-            v: invoice.total_amount ?? 0,
+            v: getInvoiceGrandTotal(invoice),
             z: CURRENCY_FORMAT,
             s: baseStyle({ fill, alignment: { vertical: 'center', horizontal: 'right' } }),
           }

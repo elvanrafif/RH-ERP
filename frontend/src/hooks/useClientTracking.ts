@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { pb } from '@/lib/pocketbase'
+import { getInvoiceGrandTotal } from '@/lib/invoicing/termCalculation'
 import type { Project } from '@/types'
 
 export type ServiceFilter = 'all' | Project['type']
@@ -39,7 +40,7 @@ export function sumUniqueInvoiceAmount(projects: Project[]): number {
     if (!invoice?.id) continue
     if (seenInvoiceIds.has(invoice.id)) continue
     seenInvoiceIds.add(invoice.id)
-    total += invoice.total_amount ?? 0
+    total += getInvoiceGrandTotal(invoice)
   }
   return total
 }

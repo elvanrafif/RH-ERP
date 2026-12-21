@@ -12,6 +12,7 @@ import { ArrowRight } from 'lucide-react'
 import { MaskingTextByInvoiceType } from '@/lib/masking'
 import { cn } from '@/lib/utils'
 import { formatRupiah, formatDate } from '@/lib/helpers'
+import { getInvoiceGrandTotal } from '@/lib/invoicing/termCalculation'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { ClientName } from '@/components/shared/ClientName'
 import { TablePagination } from '@/components/shared/TablePagination'
@@ -130,12 +131,7 @@ export function InvoiceTable({
                     </TableCell>
                     <TableCell className="text-right">
                       <span className="font-bold text-slate-700">
-                        {formatRupiah(
-                          inv.discount_percent > 0
-                            ? (inv.total_amount || 0) *
-                                (1 - inv.discount_percent / 100)
-                            : inv.total_amount || 0
-                        )}
+                        {formatRupiah(getInvoiceGrandTotal(inv))}
                       </span>
                       {inv.discount_percent > 0 && (
                         <p className="text-xs text-slate-400 line-through">

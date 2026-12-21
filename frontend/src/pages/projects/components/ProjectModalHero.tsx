@@ -2,6 +2,7 @@ import type { Project } from '@/types'
 import { Badge } from '@/components/ui/badge'
 import { Banknote, Link2, Link2Off } from 'lucide-react'
 import { formatRupiah } from '@/lib/helpers'
+import { getInvoiceGrandTotal } from '@/lib/invoicing/termCalculation'
 import { ClientName } from '@/components/shared/ClientName'
 
 interface ProjectModalHeroProps {
@@ -63,7 +64,7 @@ export function ProjectModalHero({
               <span className="text-muted-foreground">·</span>
               <Banknote className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
               <span className="font-semibold text-foreground">
-                {formatRupiah(project.expand.invoice_id.total_amount || 0)}
+                {formatRupiah(getInvoiceGrandTotal(project.expand.invoice_id))}
               </span>
             </>
           ) : (

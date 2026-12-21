@@ -1,4 +1,5 @@
 import { isWithinDateFilter } from './dateFilter'
+import { getInvoiceGrandTotal } from './termCalculation'
 import { PAYMENT_ITEM_STATUS } from '@/lib/constant'
 
 interface ChartEntry {
@@ -52,7 +53,7 @@ export function buildInvoiceRevenueData(
   })
 
   validInvoices.forEach((inv) => {
-    const amount = inv.total_amount || inv.amount || 0
+    const amount = getInvoiceGrandTotal(inv)
     totalActual += amount
     const category = String(inv.type || inv.category || inv.division || '')
       .toLowerCase()
@@ -72,10 +73,7 @@ export function buildInvoiceRevenueData(
   ].filter((item) => item.value > 0)
 
   const topInvoices = [...validInvoices]
-    .sort(
-      (a, b) =>
-        (b.total_amount || b.amount || 0) - (a.total_amount || a.amount || 0)
-    )
+    .sort((a, b) => getInvoiceGrandTotal(b) - getInvoiceGrandTotal(a))
     .slice(0, 5)
 
   return { totalActual, chartData, topInvoices }

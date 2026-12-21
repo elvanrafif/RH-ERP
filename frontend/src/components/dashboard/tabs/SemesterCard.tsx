@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge'
 import { formatRupiah } from '@/lib/helpers'
 import { formatClientName } from '@/components/shared/ClientName'
 import { sumUniqueInvoiceAmount } from '@/hooks/useClientTracking'
+import { getInvoiceGrandTotal } from '@/lib/invoicing/termCalculation'
 import { useNavigate } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
 
@@ -119,7 +120,7 @@ function ClientRow({ group }: ClientRowProps) {
               <span className="flex-1" />
               {project.expand?.invoice_id ? (
                 <span className="text-xs text-slate-500 tabular-nums whitespace-nowrap">
-                  {formatRupiah(project.expand.invoice_id.total_amount ?? 0)}
+                  {formatRupiah(getInvoiceGrandTotal(project.expand.invoice_id))}
                 </span>
               ) : (
                 <span className="text-xs italic text-slate-400 whitespace-nowrap">
