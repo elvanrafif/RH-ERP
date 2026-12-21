@@ -71,8 +71,9 @@ export function ProjectCivilForm({
     if (prevClientRef.current !== clientId) {
       prevClientRef.current = clientId
       form.setValue('source_architecture', '__none__')
+      form.setValue('invoice_id', '__none__')
     }
-  }, [clientId])
+  }, [clientId, form])
 
   useEffect(() => {
     if (isSuperAdmin && !initialData && civilUsers?.length) {
