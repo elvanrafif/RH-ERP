@@ -1,8 +1,7 @@
 // frontend/src/components/dashboard/ExecutiveDashboard.tsx
 import { useDashboardStats } from '@/hooks/useDashboard'
-import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Download, Plus, LayoutDashboard, UsersRound } from 'lucide-react'
+import { LayoutDashboard, UsersRound } from 'lucide-react'
 
 import { OverviewTab } from '@/components/dashboard/tabs/OverviewTab'
 import { ResourceMonitoringTab } from '@/components/dashboard/tabs/ResourceMonitoringTab'
@@ -27,16 +26,6 @@ export function ExecutiveDashboard() {
           <p className="text-sm text-muted-foreground mt-1">
             Real-time data summary across all construction and design sectors.
           </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button size="sm" variant="outline" className="hidden sm:flex">
-            <Download className="mr-2 h-4 w-4" />
-            Export Report
-          </Button>
-          <Button size="sm" className="shadow-sm flex-1 sm:flex-none">
-            <Plus className="mr-2 h-4 w-4" />
-            New Project
-          </Button>
         </div>
       </div>
 
