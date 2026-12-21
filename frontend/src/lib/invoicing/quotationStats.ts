@@ -13,7 +13,12 @@ export function buildQuotationRevenueData(
 ): QuotationRevenueData {
   const validQuotations = quotations.filter((q) => {
     if (q.status !== 'paid') return false
-    return isWithinDateFilter(q.created, filter, appliedStart, appliedEnd)
+    return isWithinDateFilter(
+      q.paid_date || q.created,
+      filter,
+      appliedStart,
+      appliedEnd
+    )
   })
 
   let totalRealized = 0

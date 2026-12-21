@@ -1,5 +1,4 @@
 import { isWithinDateFilter } from './dateFilter'
-import { getInvoiceGrandTotal } from './termCalculation'
 import { PAYMENT_ITEM_STATUS } from '@/lib/constant'
 
 interface ChartEntry {
@@ -13,6 +12,19 @@ export interface InvoiceRevenueData {
   totalActual: number
   chartData: ChartEntry[]
   topInvoices: any[]
+}
+
+function parseInvoiceItems(raw: unknown): any[] {
+  if (Array.isArray(raw)) return raw
+  if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw)
+      return Array.isArray(parsed) ? parsed : []
+    } catch {
+      return []
+    }
+  }
+  return []
 }
 
 export function buildInvoiceRevenueData(
@@ -29,41 +41,34 @@ export function buildInvoiceRevenueData(
   }
   let totalActual = 0
 
-  const validInvoices = invoices.filter((inv) => {
-    let items = inv.items || []
-    if (typeof items === 'string') {
-      try {
-        items = JSON.parse(items)
-      } catch {
-        items = []
-      }
-    }
-    if (!Array.isArray(items) || items.length === 0) return false
+  const realizedInvoices: any[] = []
 
-    const lastSuccessItem = [...items]
-      .reverse()
-      .find(
-        (item: any) =>
-          item.status && item.status === PAYMENT_ITEM_STATUS.SUCCESS
-      )
-    if (!lastSuccessItem) return false
+  for (const inv of invoices) {
+    const items = parseInvoiceItems(inv.items)
+    if (items.length === 0) continue
 
-    const paymentDate = lastSuccessItem.paymentDate || inv.updated
-    return isWithinDateFilter(paymentDate, filter, appliedStart, appliedEnd)
-  })
+    const paidAmount = items
+      .filter((item: any) => {
+        if (item.status !== PAYMENT_ITEM_STATUS.SUCCESS) return false
+        const paymentDate = item.paymentDate || inv.updated
+        return isWithinDateFilter(paymentDate, filter, appliedStart, appliedEnd)
+      })
+      .reduce((sum: number, item: any) => sum + (Number(item.amount) || 0), 0)
 
-  validInvoices.forEach((inv) => {
-    const amount = getInvoiceGrandTotal(inv)
-    totalActual += amount
+    if (paidAmount <= 0) continue
+
+    totalActual += paidAmount
     const category = String(inv.type || inv.category || inv.division || '')
       .toLowerCase()
       .trim()
-    if (category === 'design') distribution.architecture += amount
+    if (category === 'design') distribution.architecture += paidAmount
     else if (category === 'civil' || category === 'sipil')
-      distribution.civil += amount
-    else if (category === 'interior') distribution.interior += amount
-    else distribution.uncategorized += amount
-  })
+      distribution.civil += paidAmount
+    else if (category === 'interior') distribution.interior += paidAmount
+    else distribution.uncategorized += paidAmount
+
+    realizedInvoices.push({ ...inv, paidAmount })
+  }
 
   const chartData: ChartEntry[] = [
     { name: 'Design', value: distribution.architecture, color: '#2b6cb0' },
@@ -72,8 +77,8 @@ export function buildInvoiceRevenueData(
     { name: 'Other', value: distribution.uncategorized, color: '#94a3b8' },
   ].filter((item) => item.value > 0)
 
-  const topInvoices = [...validInvoices]
-    .sort((a, b) => getInvoiceGrandTotal(b) - getInvoiceGrandTotal(a))
+  const topInvoices = realizedInvoices
+    .sort((a, b) => b.paidAmount - a.paidAmount)
     .slice(0, 5)
 
   return { totalActual, chartData, topInvoices }

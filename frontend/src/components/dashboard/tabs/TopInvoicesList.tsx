@@ -12,6 +12,7 @@ interface InvoiceListItem {
   category?: string
   division?: string
   total_amount?: number
+  paidAmount?: number
   amount?: number
   expand?: {
     project_id?: { expand?: { client_id?: ExpandedClient } }
@@ -68,7 +69,7 @@ export function TopInvoicesList({ invoices }: TopInvoicesListProps) {
             </div>
           </div>
           <div className="text-right font-bold text-emerald-600 text-sm pl-2 shrink-0">
-            {formatRupiah(inv.total_amount || inv.amount || 0)}
+            {formatRupiah(inv.paidAmount ?? inv.total_amount ?? inv.amount ?? 0)}
           </div>
         </div>
       ))}

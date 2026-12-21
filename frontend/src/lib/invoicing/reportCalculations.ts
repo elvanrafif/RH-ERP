@@ -139,7 +139,9 @@ export function getQuotationRevenue(
 ): number {
   return quotations
     .filter(
-      (q) => q.status === QUOTATION_STATUS.PAID && isInPeriod(q.created, period)
+      (q) =>
+        q.status === QUOTATION_STATUS.PAID &&
+        isInPeriod(q.paid_date || q.created, period)
     )
     .reduce((sum, q) => sum + (Number(q.total_price) || 0), 0)
 }
@@ -244,7 +246,9 @@ export function buildQuotationRows(
 ): QuotationReportRow[] {
   return quotations
     .filter(
-      (q) => q.status === QUOTATION_STATUS.PAID && isInPeriod(q.created, period)
+      (q) =>
+        q.status === QUOTATION_STATUS.PAID &&
+        isInPeriod(q.paid_date || q.created, period)
     )
     .map((q) => {
       const client = q.expand?.client_id
@@ -253,7 +257,7 @@ export function buildQuotationRows(
         quotationNumber: q.quotation_number ?? '—',
         clientName: client ? formatClientName(client) : '—',
         totalValue: Number(q.total_price) || 0,
-        paidAt: q.created ?? '',
+        paidAt: q.paid_date || q.created || '',
       }
     })
     .sort((a, b) => b.totalValue - a.totalValue)
